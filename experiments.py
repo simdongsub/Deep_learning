@@ -17,7 +17,8 @@ def record(run_id, model, ratio, seed, lr, epochs, owner, results, checkpoints, 
                "--results-dir", str(results), "--checkpoints-dir", str(checkpoints), *extra]
     return dict(run_id=run_id, model=model, ratio=ratio, seed=seed, lr=lr, epochs=epochs,
                 owner=owner, status="planned", estimated_minutes="20–30 (proposal)",
-                actual_seconds="", result_path=str(results / run_id), argv=json.dumps(command))
+                actual_seconds="", wall_seconds="", error_log="",
+                result_path=str(results / run_id), argv=json.dumps(command))
 
 
 def core_id(model, ratio, seed, lr):
@@ -86,7 +87,7 @@ def main():
             choices = {int(ratio): value["lr"] for ratio, value in json.load(file).items()}
     rows = [
         record(core_id(model, ratio, seed, lr), model, ratio, seed, lr, epochs,
-               {"B0": "A", "B0+": "B", "F1": "B", "F2": "C", "F3": "C", "F4": "C"}[model],
+               {"B0": "동섭", "B0+": "동섭", "F1": "환호", "F2": "환호", "F3": "현성", "F4": "현성"}[model],
                results, checkpoints)
         for ratio, model, seed in product(ratios, MODELS, seeds if args.action == "core" else seeds[:1])
         for lr in ([choices[ratio]] if args.action == "core" else rates)

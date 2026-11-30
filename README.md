@@ -76,3 +76,34 @@ python analyze.py results/core_plan.csv results/ablation_plan.csv
 ```
 
 `<실행ID>` 부분은 실제 CSV 값으로 교체합니다. 테스트 평가는 비교 조건과 Ablation 대상을 검증 값으로 고정한 뒤 수행합니다. FLOPs는 fvcore 기준이며 FMA 한 번을 한 FLOP으로 집계하고 미지원 연산을 출력합니다. F3 α는 `history.csv`, F4 클래스·Stage·채널별 평균 게이트는 `gates.csv`에 저장합니다. 팀 제출용 요약과 실험표는 Drive의 원본 경로 및 커밋과 함께 공유합니다.
+
+## 동섭 담당 DS-04~06 Colab 실행
+
+`colab.ipynb`를 GPU 런타임에서 순서대로 실행합니다. 먼저 이 작업이 포함된 커밋을 팀에서 확정하고 노트북의 `commit`에 **40자리 SHA**를 입력합니다. 현재 저장소의 미커밋 변경은 Colab의 Git clone 또는 `git archive` ZIP에 포함되지 않습니다. 노트북은 SHA가 비어 있거나 실제 소스와 다르면 중단합니다. 경로는 `/content/drive/MyDrive/Deep_learning/results`와 `/content/drive/MyDrive/Deep_learning/checkpoints`입니다. Drive 마운트와 읽기·쓰기 확인, CUDA 장치 출력, 데이터 분할 테스트를 먼저 통과해야 합니다.
+
+DS-04 셀은 B0에 대해 100%, 25%, 10% 각각 1 Epoch를 별도 `ds04_smoke_r*_s0` ID로 실행합니다. 각 실행의 `settings.json`, `history.csv`, `last.pt`와 로그를 Drive에 남깁니다. `results/ds04_smoke/smoke_summary.json`에는 비율별 **실측** 학습·검증 초와 B0 측정치를 전체 실험에 외삽한 **추정** 시간이 분리되어 있습니다. `available_gpu_hours`에는 팀이 확인한 실제 가용 시간을 수동으로 입력해야 합니다. 추정값을 실제 GPU 사용 시간으로 보고하지 않습니다.
+
+재개 검증은 `ds04_resume_r10_s0`를 목표 2 Epoch로 시작해 `--stop-after 1`로 멈춘 뒤, **새 Colab 런타임**에서 노트북을 처음부터 재실행해 `--resume`으로 Epoch 2를 끝냅니다. `results/ds04_smoke/resume_evidence.json`의 서로 다른 런타임 토큰과 `history.csv`의 `[1, 2]`가 완료 증거입니다. 동일 런타임에서는 재개 검증 셀이 중단됩니다.
+
+DS-05/06의 각 셀은 기본적으로 실행 스위치가 `False`입니다. 100 Epoch 학습을 시작할 때만 순서대로 켭니다. 생성한 계획 CSV를 다시 생성하면 진행 상태가 사라질 수 있으므로 기존 계획 파일을 보존합니다. 담당 실행은 다음 명령으로도 수행할 수 있습니다.
+
+```bash
+# Drive 경로로 변경한 Colab 터미널 또는 노트북에서 실행
+python experiments.py tune --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints
+python ds_pipeline.py tune train --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints --commit YOUR_40_CHARACTER_SHA
+# 여섯 모델 모두의 후보 로그 54건이 완료된 뒤에만 공통 LR 선정
+python experiments.py select --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints
+python experiments.py core --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints
+python ds_pipeline.py core train --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints --commit YOUR_40_CHARACTER_SHA
+# 10% F1~F4의 핵심 3시드가 완료된 뒤 W 결정
+python ablation.py --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints
+python ds_pipeline.py ablation train --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints --commit YOUR_40_CHARACTER_SHA
+# 모델·LR·W를 고정한 뒤 테스트 평가
+python ds_pipeline.py core evaluate --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints --commit YOUR_40_CHARACTER_SHA
+python ds_pipeline.py ablation evaluate --results-dir /content/drive/MyDrive/Deep_learning/results --checkpoints-dir /content/drive/MyDrive/Deep_learning/checkpoints --commit YOUR_40_CHARACTER_SHA
+python ds_report.py --results-dir /content/drive/MyDrive/Deep_learning/results
+```
+
+`ds_pipeline.py`는 계획표에서 동섭 담당 ID만 실행합니다. 완료된 이력과 체크포인트는 건너뛰고, 중단된 실행은 같은 ID로 재개합니다. 실행 상태·학습 초·벽시계 초를 계획 CSV에 갱신하며 오류는 `results/runner_logs/<실행ID>.log`에 기록합니다. 오류가 나면 로그와 `last.pt`를 확인한 뒤 같은 명령을 다시 실행합니다. CUDA 메모리 부족으로 Epoch 도중 멈추면 마지막 **완료된** Epoch부터 재개됩니다. `audit` 동작으로 실행 전 상태를 확인할 수 있습니다.
+
+`ds_report.py`는 실제 `test.csv`가 있는 행만 요약하며 누락 ID와 Stage·기준 ID 오류, 10% B0·B0+·S3·S2+S3 비교를 `results/ds06_report.json`에 기록합니다. B0의 100% 3시드가 모여야 평균과 표본 표준편차를 계산합니다. [He 등 원 논문](https://www.cv-foundation.org/openaccess/content_cvpr_2016/papers/He_Deep_Residual_Learning_CVPR_2016_paper.pdf)의 ResNet-20 테스트 오차율 8.75%는 참고값입니다. 논문은 45k/5k 분할로 학습 일정을 정했지만, 64k iteration·단계별 LR 감소·weight decay 0.0001·픽셀별 평균 차감을 사용합니다. 이 프로젝트는 100 Epoch·Cosine LR·weight decay 0.0005·채널별 정규화·최고 검증 Epoch 선택을 사용하므로 직접적인 성능 우열로 해석하지 않습니다.

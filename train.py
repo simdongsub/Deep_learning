@@ -39,9 +39,10 @@ def train(args):
     if config["optimizer"] != "SGD" or config["scheduler"] != "CosineAnnealingLR":
         raise ValueError("This protocol supports SGD and CosineAnnealingLR")
     epochs = args.epochs if args.epochs is not None else config["epochs"]
+    stop_after = getattr(args, "stop_after", None)
     lr = args.lr if args.lr is not None else config["learning_rates"][1]
     workers = args.workers if args.workers is not None else config["workers"]
-    if epochs < 1 or lr <= 0 or workers < 0:
+    if epochs < 1 or lr <= 0 or workers < 0 or (stop_after is not None and not 1 <= stop_after <= epochs):
         raise ValueError("Invalid epochs, learning rate or worker count")
     run_id = run_name(args.run_id or f"{args.model}_r{args.ratio}_s{args.seed}_lr{lr:g}_e{epochs}")
     out = args.results_dir / run_id
@@ -91,7 +92,7 @@ def train(args):
         write_csv(out / "history.csv", history)
     write_json(out / "settings.json", settings)
     print(f"{run_id} | device={device} | parameters={settings['params']}", flush=True)
-    for epoch in range(len(history) + 1, epochs + 1):
+    for epoch in range(len(history) + 1, (stop_after or epochs) + 1):
         start = time.perf_counter()
         current_lr = optimizer.param_groups[0]["lr"]
         try:
@@ -141,6 +142,7 @@ def parser():
     cli.add_argument("--uniform", action="store_true")
     cli.add_argument("--stop-gradient", action="store_true")
     cli.add_argument("--resume", action="store_true")
+    cli.add_argument("--stop-after", type=int, help="Stop after this epoch while retaining the target epoch count for resume checks")
     cli.add_argument("--run-id")
     cli.add_argument("--config", type=Path, default=ROOT / "configs/default.yaml")
     cli.add_argument("--data-dir", type=Path, default=ROOT / "data")

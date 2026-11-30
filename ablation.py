@@ -38,8 +38,9 @@ def main():
     ]
     rows = []
     for (label, model, options), seed in product(variants, seeds):
+        owner = "동섭" if label in ("s3", "s23") else "환호" if label in ("s13", "pad") else "현성"
         row = record(f"abl_{label}_{model}_r{args.ratio}_s{seed}_lr{lr:g}", model,
-                     args.ratio, seed, lr, epochs, "C", results, checkpoints, options)
+                     args.ratio, seed, lr, epochs, owner, results, checkpoints, options)
         row["reference"] = core_id(model, args.ratio, seed, lr)
         rows.append(row)
     write_csv(results / "ablation_plan.csv", rows)
