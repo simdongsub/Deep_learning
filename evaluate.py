@@ -17,7 +17,8 @@ def evaluate(checkpoint, data_dir, results_dir, device, flops):
         raise ValueError("Complete the run before final test evaluation")
     model = build_model(settings["model"], **settings["options"]).to(device)
     model.load_state_dict(state["best"]["model"])
-    loader = test_loader(data_dir, settings["config"]["batch_size"], settings["workers"])
+    loader = test_loader(data_dir, settings["config"]["batch_size"], settings["workers"],
+                         settings["config"].get("data"))
     loss, accuracy = epoch_pass(model, loader, device)
     row = {key: settings[key] for key in ("run_id", "model", "ratio", "seed", "lr", "epochs", "params")}
     row.update(best_epoch=state["best"]["epoch"], best_val_acc=state["best"]["val_acc"],

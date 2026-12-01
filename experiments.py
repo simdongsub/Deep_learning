@@ -26,7 +26,8 @@ def record(run_id, model, ratio, seed, lr, epochs, owner, results, checkpoints, 
                "--results-dir", str(results), "--checkpoints-dir", str(checkpoints), *extra]
     return dict(run_id=run_id, model=model, ratio=ratio, seed=seed, lr=lr, epochs=epochs,
                 owner=owner, status="planned", estimated_minutes="20–30 (proposal)",
-                actual_seconds="", result_path=str(results / run_id), argv=json.dumps(command))
+                actual_seconds="", wall_seconds="", error_log="",
+                result_path=str(results / run_id), argv=json.dumps(command))
 
 
 def core_id(model, ratio, seed, lr):
